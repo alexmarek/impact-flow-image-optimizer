@@ -344,7 +344,7 @@
 			if ( selectedMode ) {
 				var batch = run.selectedLeft.splice( 0, PAGE_SIZE );
 				return Promise.resolve( batch.map( function ( id ) {
-					return { id: id, filename: '' };
+					return { id: id, filename: ( config.names && config.names[ id ] ) || '' };
 				} ) );
 			}
 			var query = '?after=' + run.cursor + '&limit=' + PAGE_SIZE + ( run.retryFailed ? '&retry_failed=1' : '' );
@@ -365,7 +365,7 @@
 				} else {
 					run.unchanged++;
 				}
-			} else if ( 'optimised' === result.state ) {
+			} else if ( 'optimised' === result.state && false !== result.changed ) {
 				run.optimised++;
 				run.savedBytes += Number( result.saved ) || 0;
 			} else {
@@ -520,8 +520,9 @@
 			show( el.result, true );
 			announce( message, true );
 			if ( selectedMode ) {
+				// Stay in selection mode with nothing left, so the main button does not
+				// turn into "optimise the whole library" under the pointer.
 				selected = [];
-				selectedMode = false;
 			}
 			loadSummary().then( function () {
 				updateControls();

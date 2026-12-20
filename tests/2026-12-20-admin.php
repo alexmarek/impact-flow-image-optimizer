@@ -86,8 +86,18 @@ namespace {
 		}
 	}
 
-	/** REST response alias. */
-	class WP_REST_Response extends WP_HTTP_Response {}
+	/** REST response stand-in. */
+	class WP_REST_Response extends WP_HTTP_Response {
+		/** Data. */
+		public function get_data() {
+			return $this->data;
+		}
+
+		/** @param mixed $data Data. */
+		public function set_data( $data ) {
+			$this->data = $data;
+		}
+	}
 
 	/** Request stand-in with array access. */
 	class WP_REST_Request implements ArrayAccess {
@@ -306,6 +316,17 @@ namespace ImpactFlow\Image_Optimizer {
 		public function register(): void {}
 
 		/**
+		 * Optimise: the image always ends up optimised.
+		 *
+		 * @param int  $id    ID.
+		 * @param bool $force Force.
+		 */
+		public function optimise( int $id, bool $force = false ) {
+			unset( $id, $force );
+			return array( 'state' => 'optimised', 'reason' => '', 'message' => '', 'before' => 100, 'after' => 40, 'can_restore' => true );
+		}
+
+		/**
 		 * Status.
 		 *
 		 * @param int $id ID.
@@ -460,6 +481,14 @@ namespace ImpactFlow\Image_Optimizer {
 	}
 	$queue = $GLOBALS['ifio_routes'][ $base . '/queue' ];
 	ifio_assert( 100 === $queue['args']['limit']['maximum'] && 1 === $queue['args']['limit']['minimum'], 'The queue limit should be 1 to 100.' );
+
+	// An image that was already finished must not be counted as a new saving.
+	$GLOBALS['ifio_status'][71] = array( 'state' => 'optimised', 'reason' => '', 'message' => '', 'before' => 100, 'after' => 40, 'can_restore' => true );
+	$done                       = $rest->optimise_image( new \WP_REST_Request( array( 'id' => 71, 'force' => false ) ) );
+	ifio_assert( $done instanceof \WP_REST_Response && false === $done->get_data()['changed'], 'An already optimised image should be reported as unchanged.' );
+	$fresh = $rest->optimise_image( new \WP_REST_Request( array( 'id' => 72, 'force' => false ) ) );
+	ifio_assert( $fresh instanceof \WP_REST_Response && true === $fresh->get_data()['changed'], 'A pending image should be reported as changed.' );
+	unset( $GLOBALS['ifio_status'][71] );
 
 	ifio_assert( true === $rest->can_manage(), 'Administrators may read the summary.' );
 	$GLOBALS['ifio_caps']['manage_options'] = false;

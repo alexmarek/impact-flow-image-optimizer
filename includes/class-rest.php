@@ -228,7 +228,17 @@ final class Rest {
 	 */
 	public function optimise_image( $request ) {
 		$id = absint( $request['id'] );
-		return $this->respond( $id, $this->optimizer->optimise( $id, (bool) $request['force'] ) );
+		$force    = (bool) $request['force'];
+		$was      = $this->optimizer->status( $id );
+		$response = $this->respond( $id, $this->optimizer->optimise( $id, $force ) );
+		if ( $response instanceof \WP_REST_Response ) {
+			// An image that was finished before this request is not a new saving.
+			$data            = (array) $response->get_data();
+			$data['changed'] = $force || 'optimised' !== ( $was['state'] ?? '' );
+			$response->set_data( $data );
+		}
+
+		return $response;
 	}
 
 	/**

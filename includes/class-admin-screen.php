@@ -127,10 +127,34 @@ final class Admin_Screen {
 			'mode'      => $is_page ? 'page' : 'list',
 			'ids'       => $parsed['ids'],
 			'truncated' => $parsed['truncated'],
+			'names'     => (object) self::file_names( $parsed['ids'] ),
 			'editUrl'   => admin_url( 'post.php?action=edit&post=' ),
 		);
 
 		wp_add_inline_script( 'ifio-admin', 'window.ifioAdmin = ' . wp_json_encode( $data ) . ';', 'before' );
+	}
+
+	/**
+	 * File names of the selected images, for progress and failure messages.
+	 *
+	 * @param int[] $ids Attachment IDs.
+	 * @return array<int, string>
+	 */
+	private static function file_names( array $ids ): array {
+		if ( ! $ids ) {
+			return array();
+		}
+
+		_prime_post_caches( $ids, false, true );
+		$names = array();
+		foreach ( $ids as $id ) {
+			$file = 'attachment' === get_post_type( $id ) ? get_attached_file( $id ) : '';
+			if ( $file ) {
+				$names[ $id ] = wp_basename( (string) $file );
+			}
+		}
+
+		return $names;
 	}
 
 	/**
