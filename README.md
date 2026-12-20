@@ -4,7 +4,7 @@ A small upload-time image policy for Impact Flow client sites. It uses
 WordPress's own image editor and attachment metadata rather than a remote
 service or a replacement media library.
 
-**Status:** `0.2.0` — new uploads, plus an explicit, restorable tool for existing media.
+**Status:** `0.2.1` — new uploads, plus an explicit, restorable tool for existing media.
 
 ## What it does
 

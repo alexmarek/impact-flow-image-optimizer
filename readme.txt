@@ -4,7 +4,7 @@ Tags: images, webp, avif, performance, accessibility
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,6 +57,10 @@ knows its URL.
 3. Review Settings > Media and Tools > Site Health.
 
 == Changelog ==
+
+= 0.2.1 =
+* Fix existing images failing with 'The "large" size could not be created' when the site's image sizes had changed since the upload.
+* Compare only files of the same dimensions when working out savings.
 
 = 0.2.0 =
 * Add Media > Optimise images: dry-run summary, resumable one-at-a-time processing, savings and failures, and restore of every image.

@@ -1464,7 +1464,7 @@ final class Media_Optimizer {
 		$expected = apply_filters( 'intermediate_image_sizes_advanced', wp_get_registered_image_subsizes(), $new, $id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core filter.
 		$expected = is_array( $expected ) ? $expected : array();
 		foreach ( array_keys( (array) ( $old['sizes'] ?? array() ) ) as $name ) {
-			if ( isset( $expected[ $name ] ) && empty( $new['sizes'][ $name ] ) ) {
+			if ( isset( $expected[ $name ] ) && empty( $new['sizes'][ $name ] ) && $this->size_is_possible( (array) $expected[ $name ], $source, $new ) ) {
 				/* translators: %s: image size name. */
 				return sprintf( __( 'The "%s" size could not be created.', 'impact-flow-image-optimizer' ), (string) $name );
 			}
@@ -1479,7 +1479,38 @@ final class Media_Optimizer {
 	}
 
 	/**
+	 * Whether WordPress can make a size from an image.
+	 *
+	 * Size definitions change over the years. An image can have an old "large"
+	 * of 1030 pixels while "large" now means 1400, more than the image has.
+	 * WordPress never enlarges, nor makes a copy within a pixel of the source.
+	 *
+	 * @param array<string, mixed> $size   Size definition: width, height, crop.
+	 * @param string               $source Absolute path of the true source.
+	 * @param array<string, mixed> $new    New metadata.
+	 * @return bool True when in doubt, so that a missing size is reported.
+	 */
+	private function size_is_possible( array $size, string $source, array $new ): bool {
+		$dimensions = wp_getimagesize( $source );
+		$width      = (int) ( $dimensions[0] ?? 0 );
+		$height     = (int) ( $dimensions[1] ?? 0 );
+		if ( $width <= 0 || $height <= 0 ) {
+			return true;
+		}
+
+		// A photo stored on its side is turned upright before it is resized.
+		if ( ( $width > $height ) !== ( (int) $new['width'] > (int) $new['height'] ) ) {
+			list( $width, $height ) = array( $height, $width );
+		}
+
+		return false !== image_resize_dimensions( $width, $height, (int) ( $size['width'] ?? 0 ), (int) ( $size['height'] ?? 0 ), $size['crop'] ?? false );
+	}
+
+	/**
 	 * Add up the bytes of the full size and the sizes both versions share.
+	 *
+	 * A size only counts when both files have the same dimensions: after a change
+	 * of the size definitions, the same name can mean a much larger file.
 	 *
 	 * @param string               $rel   Upload-relative path of the full-size file.
 	 * @param array<string, mixed> $meta  Metadata of this version.
@@ -1491,7 +1522,12 @@ final class Media_Optimizer {
 		$sum  = is_file( $full ) ? (int) wp_filesize( $full ) : 0;
 		$dir  = dirname( $full );
 		foreach ( (array) ( $meta['sizes'] ?? array() ) as $name => $size ) {
-			if ( isset( $other['sizes'][ $name ] ) && is_array( $size ) && ! empty( $size['file'] ) ) {
+			$match = $other['sizes'][ $name ] ?? null;
+			if (
+				is_array( $match ) && is_array( $size ) && ! empty( $size['file'] )
+				&& abs( (int) ( $size['width'] ?? 0 ) - (int) ( $match['width'] ?? 0 ) ) <= 1
+				&& abs( (int) ( $size['height'] ?? 0 ) - (int) ( $match['height'] ?? 0 ) ) <= 1
+			) {
 				$path = $dir . '/' . $size['file'];
 				$sum += is_file( $path ) ? (int) wp_filesize( $path ) : 0;
 			}
