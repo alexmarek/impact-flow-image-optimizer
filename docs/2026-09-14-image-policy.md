@@ -45,3 +45,11 @@ Existing attachments require an explicit bulk operation. It should provide a
 dry-run count and estimated work, process resumable batches, acquire a per-item
 lock, report failures without losing the original, and never run merely because
 the plugin was activated. That tool is deliberately outside version 0.1.0.
+
+## Superseded in 0.2.0
+
+The existing-library tool deferred above now exists: see
+`2026-12-20-audit-and-existing-media-plan.md`. Two statements in this document
+changed. Colour information is preserved only by Imagick; GD drops colour
+profiles. And the kept original is not stripped of metadata, so it still holds
+EXIF and GPS data.

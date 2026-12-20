@@ -25,5 +25,8 @@ jobs:
       - name: Install quality tooling
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Check admin script syntax
+        run: node --check assets/admin.js
+
       - name: Run quality gate
         run: composer test

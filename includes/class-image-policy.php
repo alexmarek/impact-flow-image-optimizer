@@ -73,10 +73,13 @@ final class Image_Policy {
 	/**
 	 * Set WordPress's large-image threshold.
 	 *
-	 * @param int|false $threshold Current threshold. Another plugin may disable it.
+	 * Other plugins may pass `false` or `null` here, so the incoming value is
+	 * deliberately untyped and ignored.
+	 *
+	 * @param mixed $threshold Current threshold. Another plugin may disable it.
 	 * @return int
 	 */
-	public function filter_threshold( $threshold ): int {
+	public function filter_threshold( $threshold = 0 ): int {
 		unset( $threshold );
 		return (int) Plugin::settings()['max_dimension'];
 	}
@@ -84,13 +87,20 @@ final class Image_Policy {
 	/**
 	 * Map configured raster derivatives to the selected modern format.
 	 *
-	 * @param array<string, string> $formats Existing format map.
-	 * @param string|null           $filename Source filename. Core may pass null while saving a sub-size.
-	 * @param string                $mime_type Source MIME type.
+	 * Filter callbacks must tolerate whatever other plugins pass on, so nothing
+	 * here carries a scalar type. Anything that is not an array is treated as an
+	 * empty mapping.
+	 *
+	 * @param mixed $formats   Existing format map (array<string, string>).
+	 * @param mixed $filename  Source filename. Core may pass null while saving a sub-size.
+	 * @param mixed $mime_type Source MIME type.
 	 * @return array<string, string>
 	 */
-	public function filter_output_format( array $formats, ?string $filename, string $mime_type ): array {
+	public function filter_output_format( $formats = array(), $filename = null, $mime_type = '' ): array {
 		unset( $filename );
+
+		$formats   = is_array( $formats ) ? $formats : array();
+		$mime_type = is_string( $mime_type ) ? $mime_type : '';
 
 		$settings        = Plugin::settings();
 		$format          = (string) $settings['output_format'];
@@ -121,12 +131,16 @@ final class Image_Policy {
 	/**
 	 * Apply format-specific output quality.
 	 *
-	 * @param int                  $quality   Existing quality.
-	 * @param string               $mime_type Output MIME type.
-	 * @param array<string, mixed> $size      Output dimensions.
-	 * @return int
+	 * WordPress passes the third argument only since 6.8, so it is optional.
+	 * The incoming quality is returned untouched for formats this plugin does
+	 * not manage, whatever its type.
+	 *
+	 * @param mixed $quality   Existing quality.
+	 * @param mixed $mime_type Output MIME type.
+	 * @param mixed $size      Output dimensions (WordPress 6.8+ only).
+	 * @return mixed
 	 */
-	public function filter_quality( int $quality, string $mime_type, array $size ): int {
+	public function filter_quality( $quality = 82, $mime_type = '', $size = array() ) {
 		unset( $size );
 		$settings = Plugin::settings();
 		$map      = array(
@@ -135,7 +149,7 @@ final class Image_Policy {
 			'image/avif' => 'avif_quality',
 		);
 
-		if ( ! isset( $map[ $mime_type ] ) ) {
+		if ( ! is_string( $mime_type ) || ! isset( $map[ $mime_type ] ) ) {
 			return $quality;
 		}
 
@@ -145,13 +159,13 @@ final class Image_Policy {
 	/**
 	 * Produce progressive JPEG files where the editor supports them.
 	 *
-	 * @param bool   $progressive Existing value.
-	 * @param string $mime_type   Output MIME type.
+	 * @param mixed $progressive Existing value.
+	 * @param mixed $mime_type   Output MIME type.
 	 * @return bool
 	 */
-	public function filter_progressive( bool $progressive, string $mime_type ): bool {
+	public function filter_progressive( $progressive = false, $mime_type = '' ): bool {
 		if ( 'image/jpeg' !== $mime_type ) {
-			return $progressive;
+			return (bool) $progressive;
 		}
 
 		return (bool) Plugin::settings()['progressive'];
@@ -160,10 +174,10 @@ final class Image_Policy {
 	/**
 	 * Strip camera metadata from generated derivatives while retaining color data.
 	 *
-	 * @param bool $strip Existing value.
+	 * @param mixed $strip Existing value.
 	 * @return bool
 	 */
-	public function filter_strip_metadata( bool $strip ): bool {
+	public function filter_strip_metadata( $strip = true ): bool {
 		unset( $strip );
 		return (bool) Plugin::settings()['strip_metadata'];
 	}
