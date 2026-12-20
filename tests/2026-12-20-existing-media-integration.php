@@ -597,6 +597,72 @@ function ifio_t_run( Media_Optimizer $opt ): void {
 	remove_filter( 'intermediate_image_sizes_advanced', $off );
 	ifio_t_check( is_array( $res ) && 'optimised' === $res['state'], 'An image optimises when a size it once had is switched off by a filter. ' . ifio_t_dump( $res ) );
 
+	// -- 10b. Image sizes changed since the upload ------------------------------
+	// Seen on a live site: "large" went from 1030 to 1400 pixels, so a 1200 pixel
+	// image can no longer have one. WordPress never enlarges, so that is no failure.
+	ifio_t_section( 'Image sizes that changed since the upload' );
+	$sized = static function ( array $changed ): \Closure {
+		return static function ( $sizes ) use ( $changed ) {
+			foreach ( $changed as $name => $box ) {
+				$sizes[ $name ] = array( 'width' => $box[0], 'height' => $box[1], 'crop' => $box[2] ?? false );
+			}
+			return $sizes;
+		};
+	};
+	$resized = static function ( string $name, int $w, int $h, array $then, array $now, int $orientation = 0 ) use ( $opt, $sized ): array {
+		$path = ifio_t_write_jpeg( $name, $w, $h );
+		if ( $orientation ) {
+			file_put_contents( $path, ifio_t_exif_orientation( (string) file_get_contents( $path ), $orientation ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Test fixture.
+		}
+		$filter = $sized( $then );
+		add_filter( 'intermediate_image_sizes_advanced', $filter, 99999 );
+		$id = ifio_t_attach( $path, 'image/jpeg' );
+		remove_filter( 'intermediate_image_sizes_advanced', $filter, 99999 );
+		$old    = ifio_t_snap( $id )['meta'];
+		$filter = $sized( $now );
+		add_filter( 'intermediate_image_sizes_advanced', $filter, 99999 );
+		$res = $opt->optimise( $id );
+		remove_filter( 'intermediate_image_sizes_advanced', $filter, 99999 );
+		return array( $id, $old, $res, ifio_t_snap( $id )['meta'] );
+	};
+
+	list( $id, $old, $res, $new ) = $resized( 'ifio-test-size-a.jpg', 1200, 1200, array( 'large' => array( 1030, 1030 ), 'medium' => array( 300, 300 ) ), array( 'large' => array( 1400, 1400 ), 'medium' => array( 600, 600 ) ) );
+	ifio_t_check( isset( $old['sizes']['large'] ), 'The old image has a large size.' );
+	ifio_t_check( is_array( $res ) && 'optimised' === $res['state'], 'An image optimises when a size has become larger than the image. ' . ifio_t_dump( $res ) );
+	ifio_t_check( ! isset( $new['sizes']['large'] ) && 600 === (int) ( $new['sizes']['medium']['width'] ?? 0 ) && ifio_t_files_ok( $id ), 'It gets the sizes that are possible now.' );
+	// Only files of the same dimensions can be compared: 300 and 600 pixel "medium" files cannot.
+	$shared = (int) filesize( ifio_t_dir() . '/ifio-test-size-a.jpg' );
+	foreach ( $old['sizes'] as $name => $size ) {
+		if ( isset( $new['sizes'][ $name ] ) && (int) $new['sizes'][ $name ]['width'] === (int) $size['width'] && (int) $new['sizes'][ $name ]['height'] === (int) $size['height'] ) {
+			$shared += (int) filesize( ifio_t_dir() . '/' . $size['file'] );
+		}
+	}
+	ifio_t_check( is_array( $res ) && $shared === $res['before'], 'Savings only compare files with the same dimensions.' );
+	$res = $opt->restore( $id );
+	ifio_t_check( is_array( $res ) && ifio_t_snap( $id )['meta'] === $old, 'The old sizes are back after a restore.' );
+
+	list( , , $res ) = $resized( 'ifio-test-size-b.jpg', 2049, 1366, array( '2048x2048' => array( 2040, 2040 ) ), array( '2048x2048' => array( 2048, 2048 ) ) );
+	ifio_t_check( is_array( $res ) && 'optimised' === $res['state'], 'An image one pixel wider than a size optimises. ' . ifio_t_dump( $res ) );
+
+	// Stored 1200 x 800 but shown as 800 x 1200, so 1000 pixels wide is impossible.
+	list( , $old, $res, $new ) = $resized( 'ifio-test-size-c.jpg', 1200, 800, array( 'ifio_wide' => array( 500, 0 ) ), array( 'ifio_wide' => array( 1000, 0 ) ), 6 );
+	ifio_t_check( isset( $old['sizes']['ifio_wide'] ) && is_array( $res ) && 'optimised' === $res['state'] && $new['width'] < $new['height'], 'A rotated photo is judged by its upright dimensions. ' . ifio_t_dump( $res ) );
+
+	// A size that is possible must still be there.
+	$lose = static function ( $meta ) {
+		unset( $meta['sizes']['large'] );
+		return $meta;
+	};
+	list( $id ) = $resized( 'ifio-test-size-d.jpg', 1600, 1200, array( 'large' => array( 1030, 1030 ) ), array( 'large' => array( 1400, 1400 ) ) );
+	$opt->restore( $id );
+	$filter = $sized( array( 'large' => array( 1400, 1400 ) ) );
+	add_filter( 'intermediate_image_sizes_advanced', $filter, 99999 );
+	add_filter( 'wp_generate_attachment_metadata', $lose );
+	$res = $opt->optimise( $id );
+	remove_filter( 'wp_generate_attachment_metadata', $lose );
+	remove_filter( 'intermediate_image_sizes_advanced', $filter, 99999 );
+	ifio_t_check( is_wp_error( $res ) && 'ifio_failed' === $res->get_error_code(), 'A changed size that is possible but missing still fails. ' . ifio_t_dump( $res ) );
+
 	// Counting the library must have no side effects that caching plugins react to.
 	$purges = did_action( 'clean_post_cache' );
 	$opt->summary();
