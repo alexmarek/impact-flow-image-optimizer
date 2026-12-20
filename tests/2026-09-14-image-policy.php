@@ -104,4 +104,21 @@ ifio_assert( 90 === $policy->filter_quality( 90, 'image/png', array( 1200, 800 )
 ifio_assert( true === $policy->filter_progressive( false, 'image/jpeg' ), 'Progressive JPEG should be enabled by default.' );
 ifio_assert( false === $policy->filter_progressive( false, 'image/png' ), 'Progressive policy should not alter PNG output.' );
 
+// WordPress 6.7 passes only two arguments to wp_editor_set_quality (the third arrived in 6.8).
+ifio_assert( 82 === $policy->filter_quality( 90, 'image/webp' ), 'A two-argument filter_quality call must not throw.' );
+ifio_assert( 90 === $policy->filter_quality( 90, 'image/png' ), 'A two-argument call must keep unmanaged qualities.' );
+
+// Other plugins may hand over null or odd values; none of these may raise a TypeError.
+ifio_assert( 2560 === $policy->filter_threshold( null ), 'A null threshold should not cause a type error.' );
+ifio_assert( 2560 === $policy->filter_threshold(), 'A missing threshold should not cause an error.' );
+ifio_assert( 'image/webp' === $policy->filter_output_format( null, 'photo.jpg', 'image/jpeg' )['image/jpeg'], 'A null format map should be treated as empty.' );
+ifio_assert( array() === $policy->filter_output_format( 'oops', 'photo.jpg', null ), 'A non-array map with a null MIME type should become an empty map.' );
+ifio_assert( array( 'image/gif' => 'image/gif' ) === $policy->filter_output_format( array( 'image/gif' => 'image/gif' ), null, 'image/gif' ), 'Unmanaged sources should keep their mapping.' );
+ifio_assert( 82 === $policy->filter_quality( null, 'image/webp', null ), 'A null quality and size should still receive the WebP setting.' );
+ifio_assert( null === $policy->filter_quality( null, null ), 'An unmanaged null quality passes through untouched.' );
+ifio_assert( 77 === $policy->filter_quality( 77, array( 'image/webp' ), 5 ), 'A non-string MIME type should leave the quality alone.' );
+ifio_assert( false === $policy->filter_progressive( null, null ), 'A null progressive flag should become false.' );
+ifio_assert( true === $policy->filter_progressive( null, 'image/jpeg' ), 'Progressive JPEG should apply to a null incoming flag.' );
+ifio_assert( true === $policy->filter_strip_metadata( null ), 'A null strip flag should not cause a type error.' );
+
 echo "Image policy regression checks passed.\n";

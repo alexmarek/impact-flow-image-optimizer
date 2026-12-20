@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Impact Flow Image Optimizer
  * Plugin URI:        https://github.com/alexmarek/impact-flow-image-optimizer
- * Description:       A conservative upload-time image policy for fast, accessible Impact Flow client sites.
- * Version:           0.1.0
+ * Description:       A conservative image policy for fast, accessible Impact Flow client sites: new uploads and, on request, existing media with restore.
+ * Version:           0.2.0
  * Requires at least: 6.7
  * Requires PHP:      8.1
  * Author:            Alex Marek (Infinity Seeker)
@@ -21,11 +21,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'IFIO_VERSION', '0.1.0' );
+define( 'IFIO_VERSION', '0.2.0' );
 define( 'IFIO_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/class-image-policy.php';
+require_once __DIR__ . '/includes/class-media-optimizer.php';
+require_once __DIR__ . '/includes/class-legacy-urls.php';
+require_once __DIR__ . '/includes/class-rest.php';
+require_once __DIR__ . '/includes/class-admin-screen.php';
 require_once __DIR__ . '/includes/class-plugin.php';
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	require_once __DIR__ . '/includes/class-cli.php';
+}
 
 register_activation_hook( __FILE__, array( Plugin::class, 'activate' ) );
 

@@ -17,7 +17,11 @@
   },
   "scripts": {
     "lint": "find . -path './vendor' -prune -o -name '*.php' -exec php -l {} \\;",
-    "regression": "php tests/2026-09-14-image-policy.php",
+    "regression": [
+      "php tests/2026-09-14-image-policy.php",
+      "php tests/2026-12-20-legacy-urls.php",
+      "php tests/2026-12-20-admin.php"
+    ],
     "phpcs": "phpcs --standard=phpcs.xml.dist",
     "test": [
       "@lint",
